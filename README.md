@@ -1,86 +1,55 @@
 # Whiskey Bent Social Poker
 
-Whiskey Bent Social Poker is a web-first social poker/sweepstakes platform designed around Gold Coins (GC) for entertainment play and Sweep Coins (SC) for promotional participation where permitted. This platform offers a cutting-edge and compliance-first poker experience.
+Free-to-play social poker with a Western soul. Players use Gold Coins (GC) for entertainment play. Sweeps Coins (SC) are given away free through promotions where permitted. SC redemptions are switched off in code until a gaming attorney has reviewed the program.
 
----
+## What's in the app
 
-## 🎯 **Platform Goals**
-- Support for No-Limit Hold'em
-- Pot-Limit Omaha functionality
-- Sit & Go tournaments
-- Multi-table tournaments
-- Jurisdiction-aware player eligibility
-- Dual-wallet ledger system for virtual currencies (GC and SC)
-- Web-first architecture for enhanced accessibility
+The whole platform lives in **`apps/web-player`**. It's one Next.js 14 app with a Postgres database.
 
----
+- **Games:** No-Limit Hold'em and Pot-Limit Omaha, with side pots, odd chips, heads-up rules, min-raise and incomplete-raise rules, and a cryptographically secure shuffle.
+- **Cash tables:** GC tables have computer players (always labeled BOT) to keep games running. SC tables seat people only.
+- **Sit & Go:** single-table tournaments that start when full. Bots fill empty seats after a short wait, or right away with "Start now".
+- **Multi-table tournaments:** a recurring schedule plus one-off events from the admin portal. Includes late registration, guarantees, blind levels with antes, table balancing and merging, and payouts.
+- **Player features:** wallet and ledger, free GC refills, a 30-day daily reward ladder, hand history with full replays, leaderboards, self-exclusion breaks, and password changes.
+- **Admin portal (`/admin`):** overview stats; players (balance adjustments with a reason, ban, role, clear exclusion); cash tables; tournaments, Sit & Go templates and the recurring schedule; per-state compliance switches; settings; recent hands; audit log.
 
-## 🏗️ **Monorepo Structure**
-This repository is structured as a monorepo using Turborepo to manage the following:
+## Architecture
 
-### **Applications**
-- `apps/web-player` — Player-facing web app
-- `apps/web-admin` — Admin control portal
-- `apps/api` — Backend API for core functionalities
-- `apps/realtime` — Realtime gameplay gateway
+| Path | Purpose |
+| --- | --- |
+| `src/engine/` | Pure poker engine: cards, hand evaluator, game state machine, bots, tournament helpers. No I/O; unit tested. |
+| `src/lib/` | Server logic: database, auth (scrypt + signed HTTP-only cookie), wallet ledger, tables, tournaments, rewards, settings, rate limits, audit log. |
+| `src/app/api/` | Route handlers used by the UI. |
+| `src/app/` | Player and admin pages. |
+| `sql/001_schema.sql` | Database schema. `scripts/migrate.ts` applies it and seeds tables, templates, states and settings. It is safe to re-run. |
 
-### **Packages**
-- `packages/database` — Prisma schema and shared database logic
-- `packages/types` — Shared TypeScript definitions
-- `packages/ui` — Reusable UI components
-- `packages/poker-core` — Poker domain logic and gameplay rules
-- `packages/tournament-core` — Tournament lifecycle management logic
-- `packages/compliance-rules` — Jurisdiction-specific compliance rules
+The tables are serverless-friendly. Game state is stored as JSON in `poker_tables` and updated under row locks. Clients poll about once a second, and each request advances any timers that are due (bot actions, timeouts, next hand, blind levels). The app needs no websocket server or background worker.
 
----
+## Run it locally
 
-## 🛠️ **Technology Stack**
-The platform leverages the following technology stack:
+```bash
+cd apps/web-player
+npm install
+cp .env.example .env.local   # then fill in values
+npx tsx scripts/migrate.ts   # create tables + seed data
+npm run dev                  # http://localhost:3100
+npm test                     # engine + tournament tests
+```
 
-- **Monorepo Management**: PNPM Workspaces, Turborepo
-- **Frontend**: Next.js
-- **Backend**: NestJS
-- **Database**: Prisma, PostgreSQL
-- **Real-time Support**: Redis
-- **Programming Language**: TypeScript
+Environment variables:
 
----
+- `DATABASE_URL`: a Postgres connection string (Neon, Supabase or local).
+- `SESSION_SECRET`: a random string of 32 or more characters.
+- `ADMIN_EMAILS`: comma-separated emails that become admins when they sign up.
 
-## 🚀 **Getting Started**
-Follow these steps to set up and run the platform locally:
+## Deploying
 
-1. **Install Dependencies**: Run `pnpm install`.
-2. **Environment Variables**:
-   - Copy `.env.example` to `.env`.
-   - Fill in the necessary environment variables (e.g., database credentials).
-3. **Database Setup**:
-   - Start PostgreSQL.
-   - Run Prisma migrations using `pnpm prisma migrate dev`.
-4. **Start Development Services**:
-   - Launch all apps and services using `pnpm turbo dev`.
+The app deploys to Vercel from the `apps/web-player` directory, with a Neon Postgres database. Set the three variables above in the Vercel project, run the migration once against the production database, then deploy.
 
----
+## Legacy code
 
-## 📄 **Notes**
-- This platform is **compliance-first** with no real-money wagering.
-- Designed for entertaining poker experiences while adhering to jurisdictional rules.
+`apps/api` (NestJS), `apps/realtime`, `apps/web-admin` and `packages/*` are the earlier foundation. They are not used by the current app. They are kept for reference and can be removed later.
 
----
+## Compliance notes
 
-## 📜 **License**
-This repository is licensed under [Insert License Here]. Please review the LICENSE.md file for more information.
-
----
-
-## 💡 **Future Enhancements**
-- **AI Integration**:
-  - Smart matchmaking and tournament scheduling.
-  - Real-time gameplay insights powered by AI.
-- **Improved Automation**:
-  - CI/CD pipelines for streamlined testing and deployment.
-- **Enhanced Testing**:
-  - Increase coverage for poker core and compliance rules.
-
----
-
-For more details, refer to individual modules or contact the repository maintainer.
+These notes are not legal advice. Sweepstakes rules vary by state and change often. By default, SC play is switched off in states that commonly restrict sweepstakes gaming. Admins can change any state in **Admin → States**. Before enabling SC prizes or redemptions anywhere, have a gaming attorney review the program, the official rules and the alternate method of entry.

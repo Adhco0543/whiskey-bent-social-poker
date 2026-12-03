@@ -1,3 +1,5 @@
+> **Note:** The current app is the self-contained Next.js app in `apps/web-player`. See the README for setup. The steps below describe the legacy NestJS/Turborepo foundation and are kept for reference.
+
 # Whiskey Bent Social Poker - Setup Guide
 
 ## Project Structure
